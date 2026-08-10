@@ -8,9 +8,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout
+        uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v6
+      - name: Setup Python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
@@ -20,5 +22,17 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Check
+      - name: Check Python
         run: uv run python --version
+
+      - name: Build parser
+        run: uv run python build.py
+
+      - name: Show build result
+        run: ls -lah dist/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smolt-parser-linux
+          path: dist/
