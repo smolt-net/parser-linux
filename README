@@ -1,0 +1,67 @@
+# Linux Parser
+
+LinuxにParserを配置して実行。.smoltファイルに出力する。
+取得している情報はCoreとCapabilityでそれぞれ分けている
+
+- バイナリ: `dist/smolt-parser-linux`
+- 出力: `parser-linux-<machine_id>.smolt`（zip）
+- 同梱: `parser-config.yaml` + Capability ごとの成果物
+- Capability: `core` / `network` / `routing` / `firewall`
+
+## Capability
+
+- `core`: ホスト名・マシン ID・OS / ディストリビューション・カーネル・chassis
+- `network`: インターフェイスと IP アドレス
+- `routing`: ルーティングテーブル
+- `firewall`: ファイアウォール backend とルール設定
+
+## Firewall
+
+- 実装: `capabilities/firewall.py`
+- 成果物: `firewall.json`
+- 発見: `systemctl show` で既知 unit を列挙
+- スキップ: `LoadState` が空 / `not-found`、`UnitFileState=masked`
+- 正規化は Plugin 側。Parser は生に近い形で残す
+
+### 対象 unit
+
+- `firewalld.service` → firewalld
+- `ufw.service` → ufw
+- `nftables.service` → nftables
+- `iptables.service` → iptables
+
+### backend 別の設定本体
+
+- firewalld: `firewall-cmd --get-default-zone` / `--list-all-zones`（active のときだけ）
+- ufw: `ufw status verbose`（unit 発見時）
+- nftables: `nft list ruleset`（unit 発見時）
+- iptables: `iptables-save`（unit 発見時）
+- 共通で残しているもの: unit 状態フィールド、`systemctl status` 全文
+
+### probe 失敗
+
+- 失敗を「ルールなし」「未 enable」と同一視しない
+- `config.probe_errors[]`: `command` / `returncode` / `stderr` or `error`
+- `config.note` に要約（例: `probe failed: iptables-save: exit 4 (...)`）
+- コマンド欠如: `error: command not found: ...`
+- 未稼働説明は従来どおり `note`（`registered but not enabled` 等）
+- `systemctl status` の失敗は `probe_errors` に載せない
+
+### 既知の論点 / TODO
+
+- backend 間で設定取得条件が不揃い（firewalld は active 時のみ、他は unit 発見時）
+- firewalld + inactive nftables で `nft list ruleset` が firewalld 配下を吸い得る
+- 将来案: 動いている backend だけ設定を取る
+- firewalld が `--list-all-zones` で未使用 zone まで全部入る
+- 将来案: 効いている zone のみ / zone 単位で構造化
+- `systemctl status` は構造化フィールドと重複しがちだが、漏れ懸念のため当面残す
+
+### Plugin との契約キー
+
+- `zones_raw`
+- `status_verbose`
+- `ruleset`
+- `iptables_save`
+- `note`
+- `probe_errors`
+- `default_zone`
