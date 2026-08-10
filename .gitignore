@@ -9,6 +9,7 @@ __pycache__/
 
 # PyInstaller / build
 dist/
+Dist/
 .dist/
 build/
 *.spec

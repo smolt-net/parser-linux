@@ -1,0 +1,11 @@
+.venv
+__pycache__
+.git
+.ruff_cache
+.pytest_cache
+.mypy_cache
+*.pyc
+.DS_Store
+dist
+.dist
+*.smolt

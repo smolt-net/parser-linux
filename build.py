@@ -12,8 +12,11 @@ import sys
 import tempfile
 from pathlib import Path
 
+from core import VERSION
+
 PKG_DIR = Path(__file__).resolve().parent
 CAPABILITIES_INIT = PKG_DIR / "capabilities" / "__init__.py"
+BINARY_NAME = f"smolt-parser-linux-{VERSION}"
 
 ALL_CAPABILITIES = ("core", "network", "routing", "firewall")
 
@@ -38,17 +41,22 @@ def _parse_capabilities(raw: str | None) -> list[str]:
     return names
 
 
+def _capability_import(name: str) -> str:
+    class_name = _CLASS_NAMES[name]
+    if name == "core":
+        return f"from core.capability import {class_name}"
+    return f"from .{name} import {class_name}"
+
+
 def _write_enabled_registry(names: list[str], dest: Path) -> None:
-    imports = "\n".join(
-        f"from .{name} import {_CLASS_NAMES[name]}" for name in names
-    )
+    imports = "\n".join(_capability_import(name) for name in names)
     registry_entries = ",\n    ".join(
         f"{_CLASS_NAMES[name]}.name: {_CLASS_NAMES[name]}" for name in names
     )
     enabled_list = ", ".join(repr(name) for name in names)
     content = f'''"""Parser Capability レジストリ（build.py により生成）。"""
 
-from .base import ParserCapability
+from core.base import ParserCapability
 {imports}
 
 _REGISTRY: dict[str, ParserCapability] = {{
@@ -101,7 +109,12 @@ def build(capabilities: list[str], *, dist_dir: Path) -> Path:
             encoding="utf-8",
         )
 
-        hidden = [f"--hidden-import=capabilities.{name}" for name in capabilities]
+        hidden = []
+        for name in capabilities:
+            if name == "core":
+                hidden.append("--hidden-import=core.capability")
+            else:
+                hidden.append(f"--hidden-import=capabilities.{name}")
         dist_dir.mkdir(parents=True, exist_ok=True)
         cmd = [
             sys.executable,
@@ -109,7 +122,7 @@ def build(capabilities: list[str], *, dist_dir: Path) -> Path:
             "PyInstaller",
             "--onefile",
             "--name",
-            "smolt-parser-linux",
+            BINARY_NAME,
             "--distpath",
             str(dist_dir),
             "--workpath",
@@ -121,18 +134,18 @@ def build(capabilities: list[str], *, dist_dir: Path) -> Path:
             "--clean",
             "--noconfirm",
             *hidden,
-            "--hidden-import=archive",
-            "--hidden-import=collect",
-            "--hidden-import=config",
-            "--hidden-import=machineid",
+            "--hidden-import=core",
+            "--hidden-import=core.archive",
+            "--hidden-import=core.base",
+            "--hidden-import=core.collect",
+            "--hidden-import=core.config",
+            "--hidden-import=core.machineid",
             "--hidden-import=capabilities",
-            "--hidden-import=capabilities.base",
-            "--hidden-import=__init__",
             "--hidden-import=yaml",
             str(entry),
         ]
         subprocess.run(cmd, check=True)
-        return dist_dir / "smolt-parser-linux"
+        return dist_dir / BINARY_NAME
     finally:
         CAPABILITIES_INIT.write_text(original, encoding="utf-8")
 

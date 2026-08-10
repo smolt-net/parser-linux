@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from capabilities import resolve_capabilities
-from capabilities.base import ParserCapability
+from .base import ParserCapability
 
 
 def collect(

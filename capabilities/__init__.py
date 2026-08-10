@@ -3,8 +3,9 @@
 ビルド時に含める Capability だけをここに並べる（build.py が書き換え可能）。
 """
 
-from .base import ParserCapability
-from .core import CoreCapability
+from core.base import ParserCapability
+from core.capability import CoreCapability
+
 from .firewall import FirewallCapability
 from .network import NetworkCapability
 from .routing import RoutingCapability

@@ -1,0 +1,15 @@
+services:
+  parser:
+    build: .
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+      - parser-venv:/workspace/.venv
+    environment:
+      UV_LINK_MODE: copy
+    # Dev Container では overrideCommand: true により上書きされる。
+    # docker compose up 単体ではコンテナを維持する。
+    command: ["sleep", "infinity"]
+
+volumes:
+  parser-venv:

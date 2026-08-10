@@ -5,7 +5,7 @@ from typing import Any
 
 import yaml
 
-from __init__ import VERSION
+from . import VERSION
 
 
 def write_parser_config(

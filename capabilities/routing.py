@@ -1,4 +1,4 @@
-from .base import CommandCapability
+from core.base import CommandCapability
 
 RoutingCapability = CommandCapability(
     name="routing",

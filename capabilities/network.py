@@ -1,4 +1,4 @@
-from .base import CommandCapability
+from core.base import CommandCapability
 
 NetworkCapability = CommandCapability(
     name="network",
