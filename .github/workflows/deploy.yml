@@ -3,6 +3,10 @@ name: Build Parser
 on:
   workflow_dispatch:
 
+env:
+  # バイナリ名のベース。ここだけ変えれば R2 / artifact 名に反映される。
+  PARSER_NAME: smolt-parser-linux
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,7 +38,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: smolt-parser-linux
+          name: ${{ env.PARSER_NAME }}
           path: dist/
 
       - name: Install AWS CLI
@@ -48,8 +52,34 @@ jobs:
           ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           BUCKET: ${{ vars.R2_BUCKET_SMOLT_DEV }}
         run: |
-          aws s3 cp \
-            dist/smolt-parser-linux-0.1.0 \
-            s3://${BUCKET}/parser-linux/latest/smolt-parser-linux \
-            --endpoint-url \
-            https://${ACCOUNT_ID}.r2.cloudflarestorage.com
+          set -euo pipefail
+
+          ENDPOINT="https://${ACCOUNT_ID}.r2.cloudflarestorage.com"
+          LOCAL_BIN="$(ls -1 dist/"${PARSER_NAME}"-* | head -n 1)"
+          DATE="$(date -u +%Y%m%d)"
+          DATED_NAME="${PARSER_NAME}-${DATE}"
+
+          md5sum "${LOCAL_BIN}" | awk '{print $1}' > "${DATED_NAME}.md5"
+          cp "${DATED_NAME}.md5" "${PARSER_NAME}.md5"
+
+          # 日付付き: s3://${BUCKET}/parser/smolt-parser-linux-yyyymmdd
+          aws s3 cp "${LOCAL_BIN}" \
+            "s3://${BUCKET}/parser/${DATED_NAME}" \
+            --endpoint-url "${ENDPOINT}"
+          aws s3 cp "${DATED_NAME}.md5" \
+            "s3://${BUCKET}/parser/${DATED_NAME}.md5" \
+            --endpoint-url "${ENDPOINT}"
+
+          # latest 上書き: s3://${BUCKET}/parser/latest/
+          aws s3 cp "${LOCAL_BIN}" \
+            "s3://${BUCKET}/parser/latest/${PARSER_NAME}" \
+            --endpoint-url "${ENDPOINT}"
+          aws s3 cp "${PARSER_NAME}.md5" \
+            "s3://${BUCKET}/parser/latest/${PARSER_NAME}.md5" \
+            --endpoint-url "${ENDPOINT}"
+
+          echo "uploaded:"
+          echo "  s3://${BUCKET}/parser/${DATED_NAME}"
+          echo "  s3://${BUCKET}/parser/${DATED_NAME}.md5"
+          echo "  s3://${BUCKET}/parser/latest/${PARSER_NAME}"
+          echo "  s3://${BUCKET}/parser/latest/${PARSER_NAME}.md5"
