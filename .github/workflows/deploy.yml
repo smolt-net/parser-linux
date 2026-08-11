@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
 
 env:
-  # バイナリ名のベース。ここだけ変えれば R2 / artifact 名に反映される。
   PARSER_NAME: smolt-parser-linux
 
 jobs:
@@ -55,31 +54,41 @@ jobs:
           set -euo pipefail
 
           ENDPOINT="https://${ACCOUNT_ID}.r2.cloudflarestorage.com"
-          LOCAL_BIN="$(ls -1 dist/"${PARSER_NAME}"-* | head -n 1)"
+
+          LOCAL_BIN="$(find dist -maxdepth 1 -type f -name "${PARSER_NAME}-*" | head -n 1)"
+
+          if [ -z "${LOCAL_BIN}" ]; then
+            echo "Parser binary not found"
+            exit 1
+          fi
+
           DATE="$(date -u +%Y%m%d)"
-          DATED_NAME="${PARSER_NAME}-${DATE}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_NAME="${PARSER_NAME}-${DATE}-${SHORT_SHA}"
 
-          md5sum "${LOCAL_BIN}" | awk '{print $1}' > "${DATED_NAME}.md5"
-          cp "${DATED_NAME}.md5" "${PARSER_NAME}.md5"
+          sha256sum "${LOCAL_BIN}" | awk '{print $1}' > "${BUILD_NAME}.sha256"
+          cp "${BUILD_NAME}.sha256" "${PARSER_NAME}.sha256"
 
-          # 日付付き: s3://${BUCKET}/parser/smolt-parser-linux-yyyymmdd
+          # Immutable build
           aws s3 cp "${LOCAL_BIN}" \
-            "s3://${BUCKET}/parser/${DATED_NAME}" \
-            --endpoint-url "${ENDPOINT}"
-          aws s3 cp "${DATED_NAME}.md5" \
-            "s3://${BUCKET}/parser/${DATED_NAME}.md5" \
+            "s3://${BUCKET}/parser/${BUILD_NAME}" \
             --endpoint-url "${ENDPOINT}"
 
-          # latest 上書き: s3://${BUCKET}/parser/latest/
+          aws s3 cp "${BUILD_NAME}.sha256" \
+            "s3://${BUCKET}/parser/${BUILD_NAME}.sha256" \
+            --endpoint-url "${ENDPOINT}"
+
+          # Latest
           aws s3 cp "${LOCAL_BIN}" \
             "s3://${BUCKET}/parser/latest/${PARSER_NAME}" \
             --endpoint-url "${ENDPOINT}"
-          aws s3 cp "${PARSER_NAME}.md5" \
-            "s3://${BUCKET}/parser/latest/${PARSER_NAME}.md5" \
+
+          aws s3 cp "${PARSER_NAME}.sha256" \
+            "s3://${BUCKET}/parser/latest/${PARSER_NAME}.sha256" \
             --endpoint-url "${ENDPOINT}"
 
           echo "uploaded:"
-          echo "  s3://${BUCKET}/parser/${DATED_NAME}"
-          echo "  s3://${BUCKET}/parser/${DATED_NAME}.md5"
-          echo "  s3://${BUCKET}/parser/latest/${PARSER_NAME}"
-          echo "  s3://${BUCKET}/parser/latest/${PARSER_NAME}.md5"
+          echo "  parser/${BUILD_NAME}"
+          echo "  parser/${BUILD_NAME}.sha256"
+          echo "  parser/latest/${PARSER_NAME}"
+          echo "  parser/latest/${PARSER_NAME}.sha256"
