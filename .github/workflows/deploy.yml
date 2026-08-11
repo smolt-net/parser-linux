@@ -36,3 +36,19 @@ jobs:
         with:
           name: smolt-parser-linux
           path: dist/
+      - name: Install AWS CLI
+        run: pip install awscli
+      - name: Upload to R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BUCKET: ${{ vars.R2_BUCKET_SMOLT_DEV }}
+          run: |
+            aws s3 cp \
+              dist/smolt-parser-linux-0.1.0 \
+              s3://${BUCKET}/parser-linux/latest/smolt-parser-linux \
+              --endpoint-url \
+              https://${ACCOUNT_ID}.r2.cloudflarestorage.com
